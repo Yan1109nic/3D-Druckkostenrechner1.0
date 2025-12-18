@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>3D-Druck Kostenrechner</title>
+  <style>
+    :root {
+      --bg: #0b1020;
+      --card: #121a35;
+      --accent: #4f8cff;
+      --text: #e8ecff;
+      --muted: #9aa3d6;
+    }
+
+    * {
+      box-sizing: border-box;
+      font-family: Inter, system-ui, sans-serif;
+    }
+
+    body {
+      margin: 0;
+      background: radial-gradient(circle at top, #141b3d, var(--bg));
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+    }
+
+    .app {
+      width: 420px;
+      background: linear-gradient(180deg, #141c40, var(--card));
+      border-radius: 20px;
+      padding: 24px;
+      box-shadow: 0 30px 80px rgba(0,0,0,.6);
+    }
+
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 20px;
+    }
+
+    header h1 {
+      font-size: 18px;
+      margin: 0;
+    }
+
+    header button {
+      background: none;
+      border: none;
+      color: var(--accent);
+      cursor: pointer;
+      font-size: 14px;
+    }
+
+    .page { display: none; }
+    .page.active { display: block; }
+
+    .field { margin-bottom: 14px; }
+
+    .field label {
+      font-size: 13px;
+      color: var(--muted);
+      display: block;
+      margin-bottom: 6px;
+    }
+
+    .field input {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: none;
+      background: #0f1533;
+      color: var(--text);
+      font-size: 14px;
+    }
+
+    .row {
+      display: flex;
+      gap: 10px;
+    }
+
+    .btn {
+      width: 100%;
+      padding: 12px;
+      border-radius: 14px;
+      border: none;
+      background: linear-gradient(135deg, #4f8cff, #6aa5ff);
+      color: #fff;
+      font-size: 15px;
+      cursor: pointer;
+      margin-top: 10px;
+    }
+
+    .result {
+      margin-top: 18px;
+      padding: 16px;
+      background: #0f1533;
+      border-radius: 14px;
+      text-align: center;
+    }
+
+    .result strong {
+      font-size: 28px;
+      color: #7df9ff;
+    }
+
+    .result p {
+      font-size: 13px;
+      margin: 6px 0 0;
+      color: var(--muted);
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <h1>3D-Druck Kostenrechner</h1>
+      <button id="navBtn" onclick="togglePage()">⚙ Einstellungen</button>
+    </header>
+
+    <!-- HAUPTSEITE -->
+    <div id="main" class="page active">
+      <div class="field">
+        <label>Druckzeit</label>
+        <div class="row">
+          <input id="timeHours" type="number" min="0" placeholder="Std" />
+          <input id="timeMinutes" type="number" min="0" max="59" placeholder="Min" />
+        </div>
+      </div>
+
+      <div class="field">
+        <label>Materialverbrauch (Gramm)</label>
+        <input id="material" type="number" min="0" placeholder="z. B. 170" />
+      </div>
+
+      <button class="btn" onclick="calculate()">Kosten berechnen</button>
+
+      <div class="result" id="output">
+        <strong>– €</strong>
+        <p>Endpreis für den Druck</p>
+      </div>
+    </div>
+
+    <!-- EINSTELLUNGEN -->
+    <div id="settings" class="page">
+      <div class="field">
+        <label>Strompreis (€/kWh)</label>
+        <input id="powerPrice" type="number" step="0.01" />
+      </div>
+
+      <div class="field">
+        <label>Druckerleistung (Watt)</label>
+        <input id="powerUsage" type="number" step="1" />
+      </div>
+
+      <div class="field">
+        <label>Materialpreis (€/kg)</label>
+        <input id="materialPrice" type="number" step="0.01" />
+      </div>
+
+      <div class="field">
+        <label>Gewicht der Spule (Gramm)</label>
+        <input id="spoolWeight" type="number" />
+      </div>
+
+      <div class="field">
+        <label>Abschreibungskosten (€ pro Stunde)</label>
+        <input id="depreciationPerHour" type="number" step="0.01" />
+      </div>
+
+      <div class="field">
+        <label>Gewinnaufschlag (%)</label>
+        <input id="profitPercent" type="number" step="1" />
+      </div>
+
+      <button class="btn" onclick="saveSettings()">Speichern</button>
+    </div>
+  </div>
+
+  <script>
+    const defaultSettings = {
+      powerPrice: 0.30,
+      powerUsage: 500,
+      materialPrice: 25,
+      spoolWeight: 1000,
+      depreciationPerHour: 1.5,
+      profitPercent: 50
+    };
+
+    let settings = JSON.parse(localStorage.getItem('settings')) || defaultSettings;
+
+    function loadSettings() {
+      Object.keys(defaultSettings).forEach(key => {
+        const el = document.getElementById(key);
+        if (el) el.value = settings[key];
+      });
+    }
+
+    function saveSettings() {
+      Object.keys(defaultSettings).forEach(key => {
+        settings[key] = parseFloat(document.getElementById(key).value) || 0;
+      });
+      localStorage.setItem('settings', JSON.stringify(settings));
+      togglePage();
+    }
+
+    function togglePage() {
+      document.getElementById('main').classList.toggle('active');
+      document.getElementById('settings').classList.toggle('active');
+
+      const btn = document.getElementById('navBtn');
+      btn.textContent = document.getElementById('settings').classList.contains('active')
+        ? '← Zurück'
+        : '⚙ Einstellungen';
+    }
+
+    function calculate() {
+      const hours = +document.getElementById('timeHours').value || 0;
+      const minutes = +document.getElementById('timeMinutes').value || 0;
+      const time = hours + minutes / 60;
+      const material = +document.getElementById('material').value || 0;
+
+      // Stromkosten (Watt → kW → kWh → €)
+      const powerKW = settings.powerUsage / 1000;
+      const energyUsed = powerKW * time;
+      const powerCost = energyUsed * settings.powerPrice;
+
+      // Materialkosten
+      const materialCost = material * (settings.materialPrice / settings.spoolWeight);
+
+      // Abschreibung
+      const depreciation = time * settings.depreciationPerHour;
+
+      const baseCost = powerCost + materialCost + depreciation;
+      const profit = baseCost * (settings.profitPercent / 100);
+      const total = baseCost + profit;
+
+      document.getElementById('output').innerHTML = `
+        <strong>${total.toFixed(2)} €</strong>
+        <p>Endpreis für den Druck</p>
+      `;
+    }
+
+    loadSettings();
+  </script>
+</body>
+</html>
